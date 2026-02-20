@@ -1,0 +1,363 @@
+================================================================================
+              OPERATING SYSTEMS — MINOR PROJECT REPORT
+        Thread Processing and Multi-Threading in Operating Systems
+================================================================================
+
+Subject       : Operating Systems
+Project Type  : Minor Project
+Topic         : Thread Processing and Multi-Threading in Operating Systems
+Platform      : Web-based Interactive Simulator (HTML + CSS + JavaScript)
+
+================================================================================
+                           AIM OF THE EXPERIMENT
+================================================================================
+
+To study, understand, and visually demonstrate the concepts of Thread Processing
+and Multi-Threading in Operating Systems, including the thread lifecycle, CPU
+scheduling algorithms, thread synchronization mechanisms (Race Condition, Mutex,
+Semaphore), Deadlock, and the Producer–Consumer problem through an interactive
+web-based simulation.
+
+================================================================================
+                              OBJECTIVES
+================================================================================
+
+1. To understand what a thread is and how it differs from a process.
+2. To study the Thread Control Block (TCB) and thread states.
+3. To simulate the complete lifecycle of a thread (New → Runnable → Running →
+   Blocked → Terminated).
+4. To implement and visualize CPU scheduling algorithms: FCFS, Round Robin,
+   and Priority Scheduling.
+5. To demonstrate synchronization problems — Race Condition — and their
+   solutions using Mutex Locks and Semaphores.
+6. To simulate the Deadlock scenario and understand the Coffman conditions.
+7. To implement the classic Producer–Consumer problem using semaphores.
+
+================================================================================
+                              THEORY / BACKGROUND
+================================================================================
+
+------------------------------------------------------------------------
+1. WHAT IS A THREAD?
+------------------------------------------------------------------------
+
+A thread is the smallest unit of execution within a process. Multiple threads
+within the same process share the same memory space (code, data, heap) but each
+thread maintains its own:
+  - Program Counter (PC)
+  - Stack
+  - CPU Registers
+
+COMPARISON: PROCESS vs THREAD
+----------------------------------------------------------
+Feature            | Process                | Thread
+----------------------------------------------------------
+Memory             | Separate address space | Shared address space
+Creation Overhead  | High                   | Low
+Communication      | IPC required           | Direct (shared memory)
+Crash Impact       | Only that process      | Affects all threads
+----------------------------------------------------------
+
+------------------------------------------------------------------------
+2. THREAD CONTROL BLOCK (TCB)
+------------------------------------------------------------------------
+
+The Operating System maintains a Thread Control Block (TCB) for every thread.
+The TCB holds all information needed to pause and resume a thread:
+
+  - Thread ID      : Unique identifier for the thread
+  - State          : New / Runnable / Running / Blocked / Terminated
+  - CPU Registers  : Program Counter (PC), Stack Pointer (SP), general registers
+  - Priority       : Scheduling priority level
+  - Stack Pointer  : Points to the thread's private stack
+
+------------------------------------------------------------------------
+3. TYPES OF THREADS
+------------------------------------------------------------------------
+
+-------------------------------------------------------------------------
+Type                   | Managed By          | OS Aware? | True Parallelism?
+-------------------------------------------------------------------------
+User-Level Threads (ULT)| User-space library | No        | No
+Kernel-Level Threads (KLT)| OS Kernel        | Yes       | Yes
+Hybrid Threads         | Both               | Partial   | Yes
+-------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+4. BENEFITS OF MULTI-THREADING
+------------------------------------------------------------------------
+
+  - Better CPU Utilization   : Threads run while others wait for I/O
+  - Faster Response Time     : UI thread stays active even during heavy tasks
+  - Resource Sharing         : Threads share code, data, and open files
+  - Scalability              : Exploits multiple CPU cores for true parallelism
+
+------------------------------------------------------------------------
+5. THREAD LIFECYCLE
+------------------------------------------------------------------------
+
+A thread passes through five states during its lifetime:
+
+  NEW → RUNNABLE → RUNNING → BLOCKED → TERMINATED
+                      ↑          |
+                      |__________|  (I/O done → back to RUNNABLE)
+
+  NEW        : Thread created; TCB allocated, stack initialized.
+  RUNNABLE   : Thread added to Ready Queue; waiting for CPU.
+  RUNNING    : CPU assigned; thread is executing instructions.
+  BLOCKED    : I/O request issued; thread released CPU, waiting for I/O.
+  TERMINATED : Thread finished; resources released and TCB destroyed.
+
+------------------------------------------------------------------------
+6. CPU SCHEDULING ALGORITHMS (Multi-Threading)
+------------------------------------------------------------------------
+
+(a) FIRST COME FIRST SERVED (FCFS)
+    - Threads are scheduled in the order they arrive.
+    - Non-preemptive; simple but can cause long wait times (convoy effect).
+
+(b) ROUND ROBIN (RR)
+    - Each thread gets a fixed time quantum on the CPU.
+    - Preemptive; thread is moved back to the ready queue after its quantum
+      expires, ensuring fairness.
+
+(c) PRIORITY SCHEDULING
+    - Threads are scheduled based on their priority value.
+    - Higher priority threads get the CPU first.
+
+------------------------------------------------------------------------
+7. THREAD SYNCHRONIZATION
+------------------------------------------------------------------------
+
+When multiple threads share data, synchronization is essential to avoid
+inconsistency.
+
+--- 7.1 RACE CONDITION ---
+
+A race condition occurs when two or more threads read and write a shared
+variable without proper coordination, leading to unpredictable results.
+
+Example:
+  // Thread A and Thread B both execute simultaneously:
+  int temp = counter;   // Read
+  temp = temp + 1;      // Modify
+  counter = temp;       // Write  ← Race happens here!
+
+Result: If Thread A reads counter=5, and Thread B also reads counter=5
+before A writes, both write 6. One increment is LOST.
+
+--- 7.2 MUTEX LOCK (Mutual Exclusion) ---
+
+A mutex ensures only one thread can enter the critical section at a time.
+
+  pthread_mutex_lock(&lock);
+  counter++;                  // Critical section — safe!
+  pthread_mutex_unlock(&lock);
+
+How it works:
+  - Thread A requests the lock → acquires it → enters critical section.
+  - Thread B requests the lock → BLOCKED until A releases.
+  - Thread A releases lock → Thread B acquires it → enters critical section.
+  - Result: counter is always correct, no increment is lost.
+
+--- 7.3 SEMAPHORE ---
+
+A counting semaphore controls access to a pool of N identical resources.
+  - sem_wait() / P() : Decrements semaphore (acquire resource)
+  - sem_post() / V() : Increments semaphore (release resource)
+
+Example (allow 3 threads concurrently):
+  sem_init(&sem, 0, 3);   // Semaphore initialized to 3
+  sem_wait(&sem);         // P() — acquire slot
+    /* use shared resource */
+  sem_post(&sem);         // V() — release slot
+
+If all 3 slots are taken, the next thread calling sem_wait() is BLOCKED
+until another thread calls sem_post().
+
+--- 7.4 DEADLOCK ---
+
+Deadlock occurs when two or more threads wait for resources held by each
+other in a circular chain, and none can proceed.
+
+Example:
+  // Thread 1              // Thread 2
+  lock(Resource_A);        lock(Resource_B);
+  lock(Resource_B); ←→    lock(Resource_A);
+  // Both wait forever — DEADLOCK!
+
+COFFMAN'S CONDITIONS (all 4 must hold for deadlock):
+  1. Mutual Exclusion  : Resource held by only one thread at a time.
+  2. Hold and Wait     : Thread holds a resource while waiting for another.
+  3. No Preemption     : Resources cannot be forcibly taken.
+  4. Circular Wait     : Circular chain of threads waiting for each other.
+
+------------------------------------------------------------------------
+8. PRODUCER–CONSUMER PROBLEM
+------------------------------------------------------------------------
+
+A classic synchronization problem:
+  - Producers add items to a bounded buffer.
+  - Consumers remove items from the buffer.
+  - Semaphores prevent buffer overflow (producer blocked if full) and
+    underflow (consumer blocked if empty).
+
+Pseudocode:
+  // Producer:             // Consumer:
+  sem_wait(empty);         sem_wait(full);
+  sem_wait(mutex);         sem_wait(mutex);
+    buffer[in] = item;       item = buffer[out];
+    in = (in+1)%N;           out = (out+1)%N;
+  sem_post(mutex);         sem_post(mutex);
+  sem_post(full);          sem_post(empty);
+
+Three semaphores used:
+  - empty  : Counts empty slots; initialized to buffer size N.
+  - full   : Counts filled slots; initialized to 0.
+  - mutex  : Binary semaphore for mutual exclusion; initialized to 1.
+
+================================================================================
+                       IMPLEMENTATION / TOOLS USED
+================================================================================
+
+The project was implemented as an interactive web application with the following
+technology stack:
+
+  Language     : HTML5, CSS3, Vanilla JavaScript (ES6+)
+  Files        :
+     - index.html  : Structure and layout of all simulation sections
+     - style.css   : Styling, dark theme, animations, responsive design
+     - app.js      : All simulation logic (lifecycle, scheduler, sync demos)
+
+  Features Implemented:
+  1. Thread Lifecycle Demo   — Step-by-step state transitions with visual
+                               badges, progress bar, and event log.
+  2. Scheduler Simulator     — Multi-core CPU simulator with configurable
+                               number of threads (2–6) and cores (1–4).
+                               Supports FCFS, Round Robin, Priority scheduling.
+                               Gantt chart, context switch counter, and
+                               average wait time statistics included.
+  3. Race Condition Demo     — Animated simulation showing two threads reading
+                               and writing a shared counter without protection,
+                               resulting in lost increments.
+  4. Mutex Lock Demo         — Animated simulation showing correct increment
+                               using mutex lock/unlock with Thread A and B.
+  5. Semaphore Demo          — Interactive semaphore with N=3 slots; threads
+                               can be added and released with real-time display.
+  6. Deadlock Simulation     — Animated scenario showing circular wait between
+                               Thread 1 and Thread 2 on Resource A and B.
+  7. Producer-Consumer Demo  — Bounded buffer (capacity=8) with multiple
+                               producers and consumers using semaphore logic.
+
+================================================================================
+                    PROCEDURE / STEPS OF EXECUTION
+================================================================================
+
+1. Open index.html in any modern web browser.
+2. Navigate using the top navigation bar to each section:
+   - Concepts        : Read the thread vs process comparison, TCB fields,
+                       types of threads, and benefits of multi-threading.
+   - Lifecycle       : Click "Spawn Thread" and step through the states using
+                       the buttons (Schedule → Run → Block/Terminate).
+   - Scheduler       : Set number of threads, cores, and algorithm; click
+                       Start to watch threads execute on CPU cores.
+   - Synchronization : Run Race Condition, Mutex, Semaphore demos. Each has
+                       a step-by-step event log.
+   - Producer-Consumer: Click Start to watch producers fill the buffer and
+                        consumers drain it using semaphore coordination.
+3. Use the Reset button in each section to restart the simulation.
+
+================================================================================
+                              OBSERVATIONS
+================================================================================
+
+1. Thread Lifecycle:
+   - A thread always goes NEW → RUNNABLE before it can execute.
+   - Blocking (e.g., for I/O) transitions the thread back to RUNNABLE once
+     I/O completes, not directly back to RUNNING.
+
+2. Scheduling:
+   - Round Robin is the fairest algorithm; no single thread starves.
+   - FCFS is simple but long threads can block short ones (convoy effect).
+   - Priority Scheduling may cause starvation of low-priority threads.
+   - Context switches increase CPU overhead; observed via the counter.
+
+3. Race Condition:
+   - Without synchronization, incrementing a shared counter 10 times
+     (5 increments per thread) consistently yields a result less than 10
+     due to lost updates.
+
+4. Mutex:
+   - With a mutex, the counter always reaches the correct final value.
+   - Thread B is visibly blocked while Thread A holds the lock.
+
+5. Semaphore:
+   - When semaphore value = 0, new threads are blocked (waiting state).
+   - Releasing a slot immediately wakes a waiting thread.
+
+6. Deadlock:
+   - Thread 1 holds Resource A and waits for B; Thread 2 holds Resource B
+     and waits for A. Both wait forever — deadlock is confirmed.
+
+7. Producer-Consumer:
+   - When the buffer is full, producers wait (empty semaphore = 0).
+   - When the buffer is empty, consumers wait (full semaphore = 0).
+   - Semaphores ensure no overflow or underflow occurs.
+
+================================================================================
+                              RESULT
+================================================================================
+
+The experiment was successfully implemented and executed. The interactive
+web-based simulator correctly demonstrates:
+
+  ✔ Thread lifecycle with step-by-step state transitions.
+  ✔ Multi-core CPU scheduling with FCFS, Round Robin, and Priority algorithms.
+  ✔ The race condition problem and its visual effects on shared data.
+  ✔ The mutex lock mechanism providing mutual exclusion for safe access.
+  ✔ Semaphore-based resource control with blocking and waking of threads.
+  ✔ A deadlock scenario arising from circular resource dependency.
+  ✔ The Producer–Consumer problem solved using three semaphores.
+
+All simulations produce outputs consistent with theoretical expectations,
+validating the core principles of thread processing and multi-threading.
+
+================================================================================
+                              CONCLUSION
+================================================================================
+
+This project provided a comprehensive, hands-on understanding of Thread
+Processing and Multi-Threading concepts in Operating Systems. Through the
+interactive simulator, it was observed that:
+
+  - Threads are lightweight, efficient units of execution that improve CPU
+    utilization and application responsiveness.
+  - Proper synchronization (via mutex locks and semaphores) is essential
+    to prevent data corruption due to race conditions.
+  - Deadlocks can be avoided by breaking any one of the four Coffman
+    conditions (e.g., imposing a resource ordering to prevent circular wait).
+  - Scheduling algorithms have trade-offs: Round Robin for fairness,
+    Priority for urgency, FCFS for simplicity.
+  - The Producer–Consumer problem is an elegant demonstration of how
+    semaphores coordinate the work of multiple concurrent threads.
+
+Multi-threading is a fundamental pillar of modern operating systems, enabling
+concurrent and parallel execution that is critical for performance in
+multi-core processors.
+
+================================================================================
+                              REFERENCES
+================================================================================
+
+1. Silberschatz, A., Galvin, P. B., & Gagne, G. — "Operating System Concepts"
+   (10th Edition), Wiley.
+2. Tanenbaum, A. S. — "Modern Operating Systems" (4th Edition), Pearson.
+3. POSIX Threads Programming — https://hpc-tutorials.llnl.gov/posix/
+4. MDN Web Docs — JavaScript Concurrency Model and Event Loop
+   https://developer.mozilla.org/en-US/docs/Web/JavaScript/Event_loop
+5. GeeksforGeeks — Thread Control Block, Deadlock, Semaphore articles
+   https://www.geeksforgeeks.org/operating-systems/
+
+================================================================================
+                         END OF PROJECT REPORT
+================================================================================
