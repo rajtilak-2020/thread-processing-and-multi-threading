@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thread Processing & Multi-Threading | OS Project</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <h1>Thread Processing &amp; Multi-Threading</h1>
+    <p>Operating Systems — Minor Project</p>
+    <nav>
+      <a href="#concepts">Concepts</a>
+      <a href="#lifecycle">Lifecycle</a>
+      <a href="#scheduler">Scheduler</a>
+      <a href="#sync">Synchronization</a>
+      <a href="#prodcon">Producer-Consumer</a>
+    </nav>
+  </header>
+
+  <!-- ── SECTION 1: CONCEPTS ── -->
+  <section id="concepts">
+    <h2>1. Core Concepts</h2>
+
+    <div class="card">
+      <h3>What is a Thread?</h3>
+      <p>A <strong>thread</strong> is the smallest unit of execution within a process. Multiple threads in the same process share the same memory space but have their own program counter, stack, and registers.</p>
+      <table>
+        <thead><tr><th>Feature</th><th>Process</th><th>Thread</th></tr></thead>
+        <tbody>
+          <tr><td>Memory</td><td>Separate address space</td><td>Shared address space</td></tr>
+          <tr><td>Creation overhead</td><td>High</td><td>Low</td></tr>
+          <tr><td>Communication</td><td>IPC required</td><td>Direct (shared memory)</td></tr>
+          <tr><td>Crash impact</td><td>Only that process</td><td>Affects all threads</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Thread Control Block (TCB)</h3>
+      <p>The OS maintains a TCB for every thread, storing its state so it can be paused and resumed:</p>
+      <ul>
+        <li><strong>Thread ID</strong> — Unique identifier</li>
+        <li><strong>State</strong> — New / Runnable / Running / Blocked / Terminated</li>
+        <li><strong>CPU Registers</strong> — PC, SP, general-purpose registers</li>
+        <li><strong>Priority</strong> — Scheduling priority level</li>
+        <li><strong>Stack Pointer</strong> — Points to the thread's private stack</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>Types of Threads</h3>
+      <table>
+        <thead><tr><th>Type</th><th>Managed by</th><th>OS Aware?</th><th>True Parallelism?</th></tr></thead>
+        <tbody>
+          <tr><td>User-Level Threads (ULT)</td><td>User-space library</td><td>No</td><td>No</td></tr>
+          <tr><td>Kernel-Level Threads (KLT)</td><td>OS Kernel</td><td>Yes</td><td>Yes</td></tr>
+          <tr><td>Hybrid Threads</td><td>Both</td><td>Partial</td><td>Yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Benefits of Multi-Threading</h3>
+      <ul>
+        <li>Better CPU utilization — threads run while others wait for I/O</li>
+        <li>Faster response time — UI thread stays active even during heavy tasks</li>
+        <li>Resource sharing — threads share code, data, and files</li>
+        <li>Scalability — exploits multiple CPU cores for true parallelism</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── SECTION 2: LIFECYCLE ── -->
+  <section id="lifecycle">
+    <h2>2. Thread Lifecycle</h2>
+    <div class="card">
+      <p>A thread passes through five states during its lifetime:</p>
+      <div class="lifecycle-diagram">
+        <div class="lc-box" id="lc-new">NEW</div>
+        <div class="lc-arrow">→</div>
+        <div class="lc-box" id="lc-runnable">RUNNABLE</div>
+        <div class="lc-arrow">→</div>
+        <div class="lc-box" id="lc-running">RUNNING</div>
+        <div class="lc-arrow">→</div>
+        <div class="lc-box" id="lc-blocked">BLOCKED</div>
+        <div class="lc-arrow back-arrow">↺ I/O done</div>
+        <div class="lc-box term-right" id="lc-terminated">TERMINATED</div>
+      </div>
+      <p class="diagram-note">Blocked → Runnable when I/O completes. Running → Terminated when execution finishes.</p>
+    </div>
+
+    <div class="card">
+      <h3>Step-by-Step Lifecycle Demo</h3>
+      <div class="lc-demo">
+        <div class="lc-status-row">
+          <span>Thread ID: <strong id="lc-tid">—</strong></span>
+          <span>State: <span class="badge" id="lc-badge">—</span></span>
+        </div>
+        <div class="lc-progress-wrap">
+          <div class="lc-progress-bar" id="lc-progress"></div>
+        </div>
+        <div class="lc-log" id="lc-log"></div>
+        <div class="btn-row">
+          <button id="btn-spawn">Spawn Thread</button>
+          <button id="btn-schedule" disabled>Schedule</button>
+          <button id="btn-run" disabled>Run</button>
+          <button id="btn-block" disabled>Block (I/O)</button>
+          <button id="btn-resume" disabled>Resume</button>
+          <button id="btn-terminate" disabled>Terminate</button>
+          <button id="btn-lc-reset" class="btn-secondary">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SECTION 3: SCHEDULER ── -->
+  <section id="scheduler">
+    <h2>3. Multi-Thread Scheduler Simulator</h2>
+    <div class="card">
+      <div class="sim-layout">
+        <div class="sim-config">
+          <h3>Configuration</h3>
+          <div class="field-group">
+            <label>Threads: <strong id="num-t-val">4</strong></label>
+            <input type="range" id="num-t" min="2" max="6" value="4" />
+          </div>
+          <div class="field-group">
+            <label>CPU Cores: <strong id="num-c-val">2</strong></label>
+            <input type="range" id="num-c" min="1" max="4" value="2" />
+          </div>
+          <div class="field-group">
+            <label>Algorithm:</label>
+            <select id="algo">
+              <option value="rr">Round Robin</option>
+              <option value="fcfs">FCFS</option>
+              <option value="priority">Priority</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button id="sim-start">Start</button>
+            <button id="sim-pause" class="btn-secondary">Pause</button>
+            <button id="sim-reset" class="btn-secondary">Reset</button>
+          </div>
+          <div class="legend">
+            <span class="leg running">Running</span>
+            <span class="leg ready">Ready</span>
+            <span class="leg blocked">Blocked</span>
+            <span class="leg done">Done</span>
+          </div>
+        </div>
+        <div class="sim-view">
+          <h3>CPU Cores</h3>
+          <div id="cores-display"></div>
+          <h3>Ready Queue</h3>
+          <div id="queue-display" class="queue-row"></div>
+          <h3>Gantt Chart</h3>
+          <div id="gantt-display" class="gantt-row"></div>
+          <div class="sim-stats">
+            <div><span class="stat-n" id="stat-ctx">0</span><br>Context Switches</div>
+            <div><span class="stat-n" id="stat-util">0%</span><br>CPU Utilization</div>
+            <div><span class="stat-n" id="stat-wait">0ms</span><br>Avg Wait Time</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SECTION 4: SYNCHRONIZATION ── -->
+  <section id="sync">
+    <h2>4. Thread Synchronization</h2>
+
+    <!-- Race Condition -->
+    <div class="card">
+      <h3>4.1 Race Condition</h3>
+      <p>When two threads read and write a shared variable without coordination, the result is unpredictable.</p>
+      <div class="code-box">
+<pre>// Thread A and Thread B both execute:
+int temp = counter;  // Read
+temp = temp + 1;     // Modify
+counter = temp;      // Write  ← Race happens here!</pre>
+      </div>
+      <div class="demo-area">
+        <div class="shared-var-box">
+          Shared: <code>counter = <span id="race-val">0</span></code>
+          &nbsp;|&nbsp; Expected: <strong>10</strong>
+          &nbsp;|&nbsp; Got: <strong id="race-got">—</strong>
+        </div>
+        <div class="two-col">
+          <div class="thread-box">
+            <div class="thread-title">Thread A</div>
+            <div class="thread-op" id="race-opA">Idle</div>
+            <div class="thread-reg">tempA = <span id="race-regA">0</span></div>
+          </div>
+          <div class="thread-box">
+            <div class="thread-title">Thread B</div>
+            <div class="thread-op" id="race-opB">Idle</div>
+            <div class="thread-reg">tempB = <span id="race-regB">0</span></div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-race">Run Simulation</button>
+          <button id="btn-race-reset" class="btn-secondary">Reset</button>
+        </div>
+        <div class="event-log" id="race-log"></div>
+      </div>
+    </div>
+
+    <!-- Mutex -->
+    <div class="card">
+      <h3>4.2 Mutex Lock</h3>
+      <p>A mutex (mutual exclusion lock) ensures only one thread enters the critical section at a time.</p>
+      <div class="code-box">
+<pre>pthread_mutex_lock(&amp;lock);
+counter++;              // Critical section — safe!
+pthread_mutex_unlock(&amp;lock);</pre>
+      </div>
+      <div class="demo-area">
+        <div class="mutex-status-box">
+          <div>Lock: <span class="badge" id="mutex-badge">UNLOCKED</span></div>
+          <div>Held by: <strong id="mutex-holder">—</strong></div>
+          <div>counter = <strong id="mutex-val">0</strong></div>
+        </div>
+        <div class="two-col">
+          <div class="thread-box">
+            <div class="thread-title">Thread A</div>
+            <div class="thread-op" id="mutex-opA">Idle</div>
+          </div>
+          <div class="thread-box">
+            <div class="thread-title">Thread B</div>
+            <div class="thread-op" id="mutex-opB">Idle</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-mutex">Run Simulation</button>
+          <button id="btn-mutex-reset" class="btn-secondary">Reset</button>
+        </div>
+        <div class="event-log" id="mutex-log"></div>
+      </div>
+    </div>
+
+    <!-- Semaphore -->
+    <div class="card">
+      <h3>4.3 Semaphore</h3>
+      <p>A counting semaphore controls access to a pool of N identical resources. sem_wait() decrements (acquire), sem_post() increments (release).</p>
+      <div class="code-box">
+<pre>sem_init(&amp;sem, 0, 3);  // Allow 3 threads concurrently
+sem_wait(&amp;sem);        // P() — acquire
+  /* use shared resource */
+sem_post(&amp;sem);        // V() — release</pre>
+      </div>
+      <div class="demo-area">
+        <div class="sem-box">
+          <div>Semaphore value: <strong id="sem-val">3</strong> / 3</div>
+          <div class="sem-slots" id="sem-slots"></div>
+        </div>
+        <div id="sem-thread-list" class="sem-thread-list"></div>
+        <div class="btn-row">
+          <button id="btn-sem-add">Thread sem_wait()</button>
+          <button id="btn-sem-rel">Thread sem_post()</button>
+          <button id="btn-sem-reset" class="btn-secondary">Reset</button>
+        </div>
+        <div class="event-log" id="sem-log"></div>
+      </div>
+    </div>
+
+    <!-- Deadlock -->
+    <div class="card">
+      <h3>4.4 Deadlock</h3>
+      <p>Deadlock occurs when threads wait for resources held by each other, creating a circular dependency. Requires 4 Coffman conditions: Mutual Exclusion, Hold &amp; Wait, No Preemption, Circular Wait.</p>
+      <div class="code-box">
+<pre>// Thread 1              // Thread 2
+lock(Resource_A);        lock(Resource_B);
+lock(Resource_B); ←→    lock(Resource_A);
+// Both wait forever — DEADLOCK!</pre>
+      </div>
+      <div class="demo-area">
+        <div class="deadlock-grid">
+          <div class="dl-thread" id="dl-t1">
+            <strong>Thread 1</strong>
+            <div id="dl-t1-info">Idle</div>
+          </div>
+          <div class="dl-resources">
+            <div class="dl-res" id="dl-ra">Resource A<br><span id="dl-ra-st">FREE</span></div>
+            <div class="dl-res" id="dl-rb">Resource B<br><span id="dl-rb-st">FREE</span></div>
+          </div>
+          <div class="dl-thread" id="dl-t2">
+            <strong>Thread 2</strong>
+            <div id="dl-t2-info">Idle</div>
+          </div>
+        </div>
+        <div class="deadlock-status" id="dl-status"></div>
+        <div class="btn-row">
+          <button id="btn-dl">Simulate Deadlock</button>
+          <button id="btn-dl-reset" class="btn-secondary">Reset</button>
+        </div>
+        <div class="event-log" id="dl-log"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SECTION 5: PRODUCER-CONSUMER ── -->
+  <section id="prodcon">
+    <h2>5. Producer–Consumer Problem</h2>
+    <div class="card">
+      <p>A classic synchronization problem: producers add items to a bounded buffer; consumers remove them. Semaphores prevent overflow and underflow.</p>
+      <div class="code-box">
+<pre>// Producer:             // Consumer:
+sem_wait(empty);         sem_wait(full);
+sem_wait(mutex);         sem_wait(mutex);
+  buffer[in] = item;       item = buffer[out];
+  in = (in+1)%N;           out = (out+1)%N;
+sem_post(mutex);         sem_post(mutex);
+sem_post(full);          sem_post(empty);</pre>
+      </div>
+      <div class="pc-layout">
+        <div class="pc-side">
+          <h3>Producers</h3>
+          <div id="pc-prod-list"></div>
+          <button id="btn-add-prod" class="btn-secondary" style="margin-top:8px">+ Add Producer</button>
+        </div>
+        <div class="pc-center">
+          <div class="pc-buffer-label">Bounded Buffer (<span id="pc-used">0</span>/<span id="pc-cap">8</span>)</div>
+          <div id="pc-buffer" class="pc-buffer"></div>
+          <div class="pc-sems">
+            <div>empty: <strong id="pc-empty">8</strong></div>
+            <div>full: <strong id="pc-full">0</strong></div>
+            <div>mutex: <strong id="pc-mutex">1</strong></div>
+          </div>
+          <div class="btn-row" style="justify-content:center">
+            <button id="btn-pc-start">Start</button>
+            <button id="btn-pc-stop" class="btn-secondary">Stop</button>
+            <button id="btn-pc-reset" class="btn-secondary">Reset</button>
+          </div>
+        </div>
+        <div class="pc-side">
+          <h3>Consumers</h3>
+          <div id="pc-cons-list"></div>
+          <button id="btn-add-cons" class="btn-secondary" style="margin-top:8px">+ Add Consumer</button>
+        </div>
+      </div>
+      <div class="event-log" id="pc-log" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Operating Systems Minor Project &mdash; Thread Processing &amp; Multi-Threading</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
